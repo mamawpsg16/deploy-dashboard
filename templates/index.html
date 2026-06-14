@@ -1,0 +1,1066 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Deploy Pipeline</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500&family=Inter+Tight:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --ground:          #0E1410;
+      --surface:         #161D18;
+      --surface-raised:  #1E2721;
+      --surface-pressed: #232C25;
+      --moss:            #5B8C6A;
+      --moss-bright:     #7BA886;
+      --moss-deep:       #2F4A38;
+      --moss-wash:       rgba(91,140,106,0.12);
+      --amber:           #E8A24A;
+      --amber-bright:    #F2BF7A;
+      --amber-deep:      #B97826;
+      --amber-wash:      rgba(232,162,74,0.14);
+      --paper:           #EDE7D9;
+      --paper-dim:       #B5AE9F;
+      --paper-faint:     #7A7468;
+      --paper-disabled:  #4A463E;
+      --hairline:        rgba(237,231,217,0.08);
+      --hairline-strong: rgba(237,231,217,0.14);
+      --inner-hl:        rgba(237,231,217,0.04);
+      --success:         #7BA886;
+      --danger:          #C9695A;
+      --font-d:          'Fraunces', Georgia, serif;
+      --font-u:          'Inter Tight', system-ui, sans-serif;
+      --ease:            cubic-bezier(0.2, 0.8, 0.2, 1);
+      --t-tap:           120ms;
+      --t-ui:            240ms;
+      --r-sm:  10px;
+      --r-md:  12px;
+      --r-lg:  16px;
+      --r-xl:  24px;
+      --r-pill:999px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--ground);
+      color: var(--paper);
+      font-family: var(--font-u);
+      font-size: 15px;
+      line-height: 1.5;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ── Header ── */
+    .hdr {
+      position: sticky; top: 0; z-index: 50;
+      height: 56px;
+      display: flex; align-items: center; gap: 14px;
+      padding: 0 24px;
+      background: rgba(14,20,16,0.88);
+      backdrop-filter: blur(16px) saturate(1.4);
+      border-bottom: 1px solid var(--hairline);
+    }
+    .hdr-logo {
+      width: 30px; height: 30px;
+      background: var(--moss-deep);
+      border: 1px solid rgba(91,140,106,0.28);
+      border-radius: 9px;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .hdr-title {
+      font-family: var(--font-d);
+      font-size: 17px; font-weight: 500;
+      color: var(--paper); letter-spacing: -0.2px;
+    }
+    .hdr-sep { width: 1px; height: 18px; background: var(--hairline-strong); }
+    .repo-chip {
+      display: flex; align-items: center; gap: 7px;
+      padding: 6px 12px;
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-md);
+      cursor: pointer;
+      font-size: 13px; color: var(--paper-dim);
+      transition: background var(--t-tap) var(--ease);
+      user-select: none;
+    }
+    .repo-chip:hover { background: var(--surface-raised); }
+    .repo-chip .rname { color: var(--paper); font-weight: 500; }
+    .hdr-fill { flex: 1; }
+    .hdr-actions { display: flex; gap: 4px; align-items: center; }
+    .icon-btn {
+      width: 36px; height: 36px;
+      background: none; border: none;
+      border-radius: var(--r-md);
+      color: var(--paper-faint);
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: background var(--t-tap) var(--ease), color var(--t-tap) var(--ease);
+    }
+    .icon-btn:hover { background: var(--hairline); color: var(--paper); }
+    .icon-btn.active { background: var(--moss-wash); color: var(--moss-bright); }
+
+    /* ── Layout ── */
+    .layout {
+      display: grid;
+      grid-template-columns: 1fr 360px;
+      gap: 20px;
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 24px 24px 48px;
+      align-items: start;
+    }
+
+    /* ── Labels ── */
+    .sec-label {
+      font-size: 11px; font-weight: 600;
+      letter-spacing: 0.75px; text-transform: uppercase;
+      color: var(--paper-faint);
+      margin-bottom: 12px;
+    }
+
+    /* ── Pipeline flow bar ── */
+    .flow-bar {
+      display: flex; align-items: center;
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-lg);
+      padding: 14px 18px;
+      margin-bottom: 20px;
+      overflow-x: auto;
+      gap: 0;
+    }
+    .flow-node {
+      display: flex; flex-direction: column; align-items: center; gap: 5px;
+      padding: 8px 18px;
+      border-radius: var(--r-md);
+      flex-shrink: 0; min-width: 92px;
+    }
+    .flow-dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      transition: box-shadow var(--t-ui) var(--ease);
+    }
+    .flow-dot.dim    { background: var(--paper-disabled); }
+    .flow-dot.green  { background: var(--success); box-shadow: 0 0 0 3px rgba(123,168,134,0.18); }
+    .flow-dot.amber  { background: var(--amber);   box-shadow: 0 0 0 3px rgba(232,162,74,0.18);  }
+    .flow-dot.red    { background: var(--danger);  box-shadow: 0 0 0 3px rgba(201,105,90,0.18);  }
+    .flow-name { font-size: 12px; font-weight: 600; color: var(--paper-dim); }
+    .flow-node.green .flow-name { color: var(--paper); }
+    .flow-node.amber .flow-name { color: var(--amber-bright); }
+    .flow-node.red   .flow-name { color: var(--danger); }
+    .flow-node.dim   .flow-name { color: var(--paper-faint); }
+    .flow-meta { font-size: 11px; color: var(--paper-faint); }
+    .flow-arr {
+      flex: 1; min-width: 20px;
+      display: flex; align-items: center; justify-content: center;
+      color: var(--paper-disabled);
+    }
+
+    /* ── Branch health cards ── */
+    .branch-grid {
+      display: grid; grid-template-columns: repeat(3,1fr);
+      gap: 12px; margin-bottom: 24px;
+    }
+    .bcard {
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-lg);
+      padding: 16px;
+      transition: background var(--t-tap) var(--ease);
+    }
+    .bcard:hover { background: var(--surface-raised); }
+    .bcard-top {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .bcard-name {
+      display: flex; align-items: center; gap: 6px;
+      font-size: 13px; font-weight: 600; color: var(--paper);
+    }
+    .badge {
+      display: flex; align-items: center; gap: 4px;
+      padding: 3px 8px;
+      border-radius: var(--r-pill);
+      font-size: 11px; font-weight: 600;
+    }
+    .badge.pass { background: rgba(123,168,134,0.15); color: var(--success); }
+    .badge.fail { background: rgba(201,105,90,0.15);  color: var(--danger);  }
+    .badge.warn { background: var(--amber-wash);       color: var(--amber);   }
+    .bcard-stats { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+    .bstat {
+      display: flex; align-items: center; gap: 4px;
+      font-size: 12px; color: var(--paper-faint);
+    }
+    .bstat.pass { color: var(--success); }
+    .bstat.fail { color: var(--danger); }
+    .bstat.dim  { color: var(--paper-dim); }
+    .bcard-time { font-size: 11px; color: var(--paper-faint); }
+
+    /* ── Activity log ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-lg);
+      padding: 18px 20px;
+    }
+    .act-row {
+      display: flex; gap: 12px;
+      padding: 7px 0;
+      border-bottom: 1px solid var(--hairline);
+      font-size: 12px; line-height: 1.4;
+    }
+    .act-row:last-child { border-bottom: none; }
+    .at { color: var(--paper-faint); flex-shrink: 0; width: 38px; }
+    .am { color: var(--paper-dim); }
+    .am strong { color: var(--paper); font-weight: 600; }
+    .act-empty { font-size: 12px; color: var(--paper-faint); padding: 4px 0; }
+
+    /* ── Promote panel (right col) ── */
+    .promote-panel { position: sticky; top: 72px; }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      border-radius: var(--r-lg);
+      padding: 20px;
+    }
+    .panel-title {
+      font-family: var(--font-d);
+      font-size: 21px; font-weight: 500;
+      color: var(--paper); letter-spacing: -0.3px;
+      margin-bottom: 20px;
+    }
+    .field-lbl {
+      font-size: 11px; font-weight: 600;
+      letter-spacing: 0.5px; text-transform: uppercase;
+      color: var(--paper-faint); margin-bottom: 6px;
+    }
+    .sel {
+      width: 100%;
+      background: var(--surface-raised);
+      border: 1px solid var(--hairline-strong);
+      border-radius: var(--r-md);
+      padding: 10px 34px 10px 13px;
+      color: var(--paper);
+      font-family: var(--font-u); font-size: 13px;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%237A7468' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+      cursor: pointer; margin-bottom: 16px;
+      transition: border-color var(--t-tap) var(--ease);
+    }
+    .sel:focus { outline: none; border-color: var(--moss); }
+    .sel option { background: #1E2721; }
+
+    /* ── Pipeline steps ── */
+    .steps { margin-bottom: 16px; }
+    .step {
+      display: flex; align-items: flex-start; gap: 11px;
+      padding-bottom: 14px;
+      position: relative;
+    }
+    .step:last-child { padding-bottom: 0; }
+    .step::before {
+      content: '';
+      position: absolute;
+      left: 10px; top: 22px; bottom: 0;
+      width: 1px; background: var(--hairline-strong);
+    }
+    .step:last-child::before { display: none; }
+    .sdot {
+      width: 22px; height: 22px; border-radius: 50%;
+      border: 2px solid var(--hairline-strong);
+      background: var(--surface-raised);
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; position: relative; z-index: 1;
+    }
+    .sdot.done  { background: var(--success); border-color: var(--success); }
+    .sdot.gated { background: var(--amber-wash); border-color: var(--amber); }
+    .sdot.blocked { background: rgba(201,105,90,0.15); border-color: var(--danger); }
+    .sdot.todo  { background: var(--surface-raised); border-color: var(--hairline-strong); }
+    .sbody { flex: 1; padding-top: 1px; }
+    .sname { font-size: 13px; font-weight: 600; color: var(--paper); }
+    .sdesc { font-size: 11px; color: var(--paper-faint); margin-top: 1px; }
+    .stag {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: var(--r-pill);
+      font-size: 10px; font-weight: 700;
+      letter-spacing: 0.4px; text-transform: uppercase;
+      margin-top: 4px;
+    }
+    .stag.done  { background: rgba(123,168,134,0.15); color: var(--success); }
+    .stag.gated { background: var(--amber-wash); color: var(--amber); }
+    .stag.blocked { background: rgba(201,105,90,0.15); color: var(--danger); }
+    .stag.todo  { background: rgba(237,231,217,0.06); color: var(--paper-faint); }
+
+    /* ── Gates ── */
+    .gates-wrap {
+      border-top: 1px solid var(--hairline);
+      padding-top: 14px; margin-bottom: 16px;
+    }
+    .gate-row {
+      display: flex; align-items: center; gap: 11px;
+      padding: 6px 0;
+      border-bottom: 1px solid var(--hairline);
+    }
+    .gate-row:last-child { border-bottom: none; }
+    .tog {
+      width: 34px; height: 20px; border-radius: 10px;
+      background: var(--moss-deep);
+      border: 1px solid var(--hairline-strong);
+      position: relative; cursor: pointer; flex-shrink: 0;
+      transition: background var(--t-tap) var(--ease), border-color var(--t-tap) var(--ease);
+    }
+    .tog.on { background: var(--moss); border-color: var(--moss); }
+    .tog::after {
+      content: ''; position: absolute;
+      top: 3px; left: 3px;
+      width: 12px; height: 12px; border-radius: 50%;
+      background: var(--paper-faint);
+      transition: transform var(--t-tap) var(--ease), background var(--t-tap) var(--ease);
+    }
+    .tog.on::after { transform: translateX(14px); background: white; }
+    .glbl { flex: 1; font-size: 13px; color: var(--paper-dim); }
+    .glbl strong { color: var(--paper); font-weight: 500; }
+
+    /* ── Promote button ── */
+    .promote-btn {
+      width: 100%; padding: 14px 20px;
+      background: var(--amber); border: none;
+      border-radius: var(--r-md);
+      color: #1C1100;
+      font-family: var(--font-u);
+      font-size: 14px; font-weight: 700;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      transition: background var(--t-tap) var(--ease), transform var(--t-tap) var(--ease);
+      letter-spacing: 0.1px;
+    }
+    .promote-btn:hover:not(:disabled) { background: var(--amber-bright); }
+    .promote-btn:active:not(:disabled) { background: var(--amber-deep); transform: scale(0.98); }
+    .promote-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinning { animation: spin 0.85s linear infinite; display: block; }
+
+    /* ── Settings drawer ── */
+    .overlay {
+      position: fixed; inset: 0; z-index: 100;
+      background: rgba(14,20,16,0.6);
+      backdrop-filter: blur(6px);
+      opacity: 0; pointer-events: none;
+      transition: opacity var(--t-ui) var(--ease);
+    }
+    .overlay.open { opacity: 1; pointer-events: all; }
+    .drawer {
+      position: fixed; right: 0; top: 0; bottom: 0;
+      width: 340px; z-index: 101;
+      background: var(--surface-raised);
+      border-left: 1px solid var(--hairline-strong);
+      display: flex; flex-direction: column;
+      transform: translateX(100%);
+      transition: transform var(--t-ui) var(--ease);
+      overflow: hidden;
+    }
+    .drawer.open { transform: translateX(0); }
+    .drawer-hd {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 15px 20px;
+      border-bottom: 1px solid var(--hairline);
+      flex-shrink: 0;
+    }
+    .drawer-title {
+      font-family: var(--font-d);
+      font-size: 18px; font-weight: 500;
+      color: var(--paper); letter-spacing: -0.2px;
+    }
+    .drawer-body { flex: 1; overflow-y: auto; padding: 20px; }
+    .dsec { margin-bottom: 22px; }
+    .dsec-title {
+      font-size: 10px; font-weight: 700;
+      letter-spacing: 0.9px; text-transform: uppercase;
+      color: var(--paper-faint);
+      padding-bottom: 10px; margin-bottom: 12px;
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    /* Platform tabs */
+    .ptabs { display: flex; gap: 8px; margin-bottom: 10px; }
+    .ptab {
+      flex: 1; padding: 10px 12px;
+      border-radius: var(--r-md);
+      border: 1px solid var(--hairline);
+      background: transparent;
+      color: var(--paper-faint);
+      font-family: var(--font-u); font-size: 13px; font-weight: 500;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 7px;
+      transition: all var(--t-tap) var(--ease);
+    }
+    .ptab.active { background: var(--moss-wash); border-color: var(--moss); color: var(--moss-bright); }
+    .ptab:hover:not(.active) { background: rgba(237,231,217,0.04); color: var(--paper-dim); }
+    .p-hint { font-size: 12px; color: var(--paper-faint); line-height: 1.5; }
+
+    /* Form primitives */
+    .flbl { display: block; font-size: 12px; font-weight: 500; color: var(--paper-faint); margin-bottom: 6px; }
+    .fi {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--hairline-strong);
+      border-radius: var(--r-md);
+      padding: 10px 13px;
+      color: var(--paper);
+      font-family: var(--font-u); font-size: 13px;
+      transition: border-color var(--t-tap) var(--ease);
+      margin-bottom: 11px;
+    }
+    .fi:focus { outline: none; border-color: var(--moss); }
+    .fi.pw { letter-spacing: 3px; font-size: 14px; padding-right: 38px; }
+    .fi-wrap { position: relative; margin-bottom: 11px; }
+    .fi-wrap .fi { margin-bottom: 0; }
+    .reveal {
+      position: absolute; right: 10px; top: 50%;
+      transform: translateY(-50%);
+      background: none; border: none;
+      color: var(--paper-faint); cursor: pointer; padding: 3px;
+      display: flex;
+    }
+    .reveal:hover { color: var(--paper); }
+    .fsel {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--hairline-strong);
+      border-radius: var(--r-md);
+      padding: 10px 34px 10px 13px;
+      color: var(--paper);
+      font-family: var(--font-u); font-size: 13px;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%237A7468' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 10px center;
+      cursor: pointer; margin-bottom: 11px;
+      transition: border-color var(--t-tap) var(--ease);
+    }
+    .fsel:focus { outline: none; border-color: var(--moss); }
+    .fsel option { background: #1E2721; }
+    .nfield {
+      display: flex; align-items: center;
+      background: var(--surface);
+      border: 1px solid var(--hairline-strong);
+      border-radius: var(--r-md);
+      overflow: hidden; margin-bottom: 11px;
+    }
+    .nbtn {
+      width: 36px; height: 38px;
+      background: none; border: none;
+      color: var(--paper-faint); font-size: 17px; font-weight: 300;
+      cursor: pointer; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      transition: background var(--t-tap) var(--ease);
+    }
+    .nbtn:hover { background: rgba(237,231,217,0.06); color: var(--paper); }
+    .nbtn-l { border-right: 1px solid var(--hairline); }
+    .nbtn-r { border-left: 1px solid var(--hairline); }
+    .ni {
+      flex: 1; background: none; border: none;
+      text-align: center;
+      color: var(--paper); font-family: var(--font-u); font-size: 13px;
+    }
+    .ni:focus { outline: none; }
+    .save-btn {
+      width: 100%; padding: 12px;
+      background: var(--moss); border: none;
+      border-radius: var(--r-md);
+      color: var(--ground);
+      font-family: var(--font-u); font-size: 14px; font-weight: 600;
+      cursor: pointer; margin-top: 4px;
+      transition: background var(--t-tap) var(--ease), transform var(--t-tap) var(--ease);
+    }
+    .save-btn:hover { background: var(--moss-bright); }
+    .save-btn:active { background: var(--moss-deep); color: var(--paper); transform: scale(0.98); }
+
+    /* ── Toast ── */
+    .toast {
+      position: fixed; bottom: 28px; left: 50%;
+      transform: translateX(-50%) translateY(64px);
+      background: var(--surface-raised);
+      border: 1px solid var(--hairline-strong);
+      border-radius: var(--r-md);
+      padding: 9px 18px;
+      font-size: 13px; color: var(--paper);
+      display: flex; align-items: center; gap: 8px;
+      z-index: 200; pointer-events: none; white-space: nowrap;
+      transition: transform var(--t-ui) var(--ease);
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); }
+    .toast.err { border-color: var(--danger); }
+    .ti { color: var(--success); }
+    .toast.err .ti { color: var(--danger); }
+
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--hairline-strong); border-radius: 3px; }
+  </style>
+</head>
+<body>
+
+<!-- ── Header ── -->
+<header class="hdr">
+  <div class="hdr-logo">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#7BA886" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/>
+    </svg>
+  </div>
+  <span class="hdr-title">Deploy Pipeline</span>
+  <div class="hdr-sep"></div>
+
+  <button class="repo-chip" onclick="openSettings()">
+    <svg id="hdr-platform-icon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="color:var(--paper-faint)">
+      <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/>
+    </svg>
+    <span class="rname" id="hdr-repo-name">…</span>
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+  </button>
+
+  <div class="hdr-fill"></div>
+  <div class="hdr-actions">
+    <button class="icon-btn" title="Refresh" onclick="refreshPipeline(this)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>
+      </svg>
+    </button>
+    <button class="icon-btn" id="settings-btn" title="Settings" onclick="openSettings()">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/>
+        <circle cx="12" cy="12" r="3"/>
+      </svg>
+    </button>
+  </div>
+</header>
+
+<!-- ── Main layout ── -->
+<div class="layout">
+
+  <!-- Left column -->
+  <div>
+    <p class="sec-label">Deployment flow</p>
+    <div class="flow-bar" id="flow-bar"></div>
+
+    <p class="sec-label">Branch health</p>
+    <div class="branch-grid" id="branch-grid"></div>
+
+    <p class="sec-label">Recent activity</p>
+    <div class="card" id="activity"></div>
+  </div>
+
+  <!-- Right column: promote panel -->
+  <div class="promote-panel">
+    <div class="panel">
+      <p class="panel-title">Promote</p>
+
+      <p class="field-lbl">Source</p>
+      <select class="sel" id="pr-select" onchange="onPRChange()"></select>
+
+      <p class="field-lbl">Deploy up to</p>
+      <select class="sel" id="target-select" onchange="renderSteps(); syncBtn();"></select>
+
+      <p class="field-lbl" style="margin-bottom:12px;">Steps</p>
+      <div class="steps" id="steps"></div>
+
+      <div class="gates-wrap">
+        <p class="field-lbl" style="margin-bottom:10px;">Manual gates</p>
+        <div class="gate-row">
+          <div class="tog" id="tog-development" onclick="toggleGate(this)" title="Toggle gate before development"></div>
+          <span class="glbl">Before <strong>development</strong></span>
+        </div>
+        <div class="gate-row">
+          <div class="tog on" id="tog-uat" onclick="toggleGate(this)" title="Toggle gate before uat"></div>
+          <span class="glbl">Before <strong>uat</strong></span>
+        </div>
+        <div class="gate-row">
+          <div class="tog on" id="tog-main" onclick="toggleGate(this)" title="Toggle gate before main"></div>
+          <span class="glbl">Before <strong>main</strong></span>
+        </div>
+      </div>
+
+      <button class="promote-btn" id="promote-btn" onclick="doPromote()">
+        <svg id="promote-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 12h14m-6-6 6 6-6 6"/>
+        </svg>
+        <span id="promote-lbl">Promote</span>
+      </button>
+    </div>
+  </div>
+
+</div><!-- /layout -->
+
+<!-- ── Settings drawer ── -->
+<div class="overlay" id="overlay" onclick="closeSettings()"></div>
+
+<aside class="drawer" id="drawer">
+  <div class="drawer-hd">
+    <span class="drawer-title">Settings</span>
+    <button class="icon-btn" onclick="closeSettings()">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+  </div>
+  <div class="drawer-body">
+
+    <div class="dsec">
+      <p class="dsec-title">Platform</p>
+      <div class="ptabs">
+        <button class="ptab active" id="ptab-gh" onclick="setPlatform('github')">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/>
+          </svg>
+          GitHub
+        </button>
+        <button class="ptab" id="ptab-gl" onclick="setPlatform('gitlab')">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M22.65 14.39L12 22.13 1.35 14.39a.84.84 0 0 1-.3-.94l1.22-3.78 2.44-7.51A.42.42 0 0 1 4.82 2a.43.43 0 0 1 .58 0 .42.42 0 0 1 .11.18l2.44 7.49h8.1l2.44-7.51A.42.42 0 0 1 18.6 2a.43.43 0 0 1 .58 0 .42.42 0 0 1 .11.18l2.44 7.51L23 13.45a.84.84 0 0 1-.35.94z"/>
+          </svg>
+          GitLab
+        </button>
+      </div>
+      <p class="p-hint" id="p-hint">Switch to GitLab to use merge requests (MR) instead of pull requests. Update your token and repo path below.</p>
+    </div>
+
+    <div class="dsec">
+      <p class="dsec-title">Authentication</p>
+      <label class="flbl" id="token-lbl">GitHub token</label>
+      <div class="fi-wrap">
+        <input type="password" class="fi pw" id="token-inp" placeholder="ghp_…">
+        <button class="reveal" onclick="toggleReveal()" title="Show/hide token">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+      </div>
+      <p class="p-hint" id="token-state"></p>
+    </div>
+
+    <div class="dsec">
+      <p class="dsec-title">Repository</p>
+      <label class="flbl">Owner / repository name</label>
+      <input type="text" class="fi" id="repo-inp" placeholder="owner/repo">
+      <label class="flbl">Merge method</label>
+      <select class="fsel" id="merge-inp">
+        <option value="merge">Merge commit</option>
+        <option value="squash">Squash and merge</option>
+        <option value="rebase">Rebase and merge</option>
+      </select>
+    </div>
+
+    <div class="dsec">
+      <p class="dsec-title">Timing</p>
+      <label class="flbl">Checks timeout (sec)</label>
+      <div class="nfield">
+        <button class="nbtn nbtn-l" onclick="adj('n-to', -60)">−</button>
+        <input class="ni" id="n-to" value="900" type="number" min="0">
+        <button class="nbtn nbtn-r" onclick="adj('n-to', +60)">+</button>
+      </div>
+      <label class="flbl">Poll interval (sec)</label>
+      <div class="nfield">
+        <button class="nbtn nbtn-l" onclick="adj('n-poll', -5)">−</button>
+        <input class="ni" id="n-poll" value="15" type="number" min="1">
+        <button class="nbtn nbtn-r" onclick="adj('n-poll', +5)">+</button>
+      </div>
+      <label class="flbl">Grace period (sec)</label>
+      <div class="nfield">
+        <button class="nbtn nbtn-l" onclick="adj('n-grace', -10)">−</button>
+        <input class="ni" id="n-grace" value="60" type="number" min="0">
+        <button class="nbtn nbtn-r" onclick="adj('n-grace', +10)">+</button>
+      </div>
+    </div>
+
+    <button class="save-btn" onclick="saveSettings()">Save settings</button>
+  </div>
+</aside>
+
+<!-- ── Toast ── -->
+<div class="toast" id="toast">
+  <svg class="ti" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+  <span id="toast-msg">Saved.</span>
+</div>
+
+<script>
+  const CHAIN = ["development", "uat", "main"];
+  let PRS = [];          // [{number, head, base, title}]
+  let PRS_ERR = null;    // error string from /api/prs, if any
+  let BRANCHES = [];     // [{name, ahead, missing, ...}] from /api/branches
+  let APPROVED = [];     // branches the user approved past a manual gate
+  let ACTIVITY = [];     // client-side log rows {t, html}
+
+  const $ = (id) => document.getElementById(id);
+  const ARROW = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>';
+  const BRANCH_ICON = (c) => `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>`;
+
+  /* ── Settings drawer ── */
+  function openSettings() {
+    $('overlay').classList.add('open');
+    $('drawer').classList.add('open');
+    $('settings-btn').classList.add('active');
+  }
+  function closeSettings() {
+    $('overlay').classList.remove('open');
+    $('drawer').classList.remove('open');
+    $('settings-btn').classList.remove('active');
+  }
+
+  /* ── Platform switch (label only; backend treats both as GitHub today) ── */
+  function setPlatform(p) {
+    const isGL = p === 'gitlab';
+    $('ptab-gh').classList.toggle('active', !isGL);
+    $('ptab-gl').classList.toggle('active', isGL);
+    $('token-lbl').textContent = isGL ? 'GitLab personal access token' : 'GitHub token';
+    const inp = $('token-inp');
+    inp.placeholder = isGL ? 'glpat-…' : 'ghp_…';
+    $('p-hint').textContent = isGL
+      ? 'GitLab selected. Note: this build talks to the GitHub API; GitLab is a label only for now.'
+      : 'Switch to GitLab to use merge requests instead of pull requests. Update your token and repo path below.';
+    const ico = $('hdr-platform-icon');
+    ico.innerHTML = isGL
+      ? '<path d="M22.65 14.39L12 22.13 1.35 14.39a.84.84 0 0 1-.3-.94l1.22-3.78 2.44-7.51A.42.42 0 0 1 4.82 2a.43.43 0 0 1 .58 0 .42.42 0 0 1 .11.18l2.44 7.49h8.1l2.44-7.51A.42.42 0 0 1 18.6 2a.43.43 0 0 1 .58 0 .42.42 0 0 1 .11.18l2.44 7.51L23 13.45a.84.84 0 0 1-.35.94z"/>'
+      : '<path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/>';
+  }
+
+  function toggleReveal() {
+    const inp = $('token-inp');
+    inp.type = inp.type === 'password' ? 'text' : 'password';
+  }
+  function adj(id, d) {
+    const el = $(id);
+    el.value = Math.max(0, (parseInt(el.value) || 0) + d);
+  }
+  function toggleGate(el) { el.classList.toggle('on'); renderSteps(); }
+  function getGates() {
+    return {
+      development: $('tog-development').classList.contains('on'),
+      uat: $('tog-uat').classList.contains('on'),
+      main: $('tog-main').classList.contains('on'),
+    };
+  }
+
+  /* ── Config load / save ── */
+  async function loadConfig() {
+    const c = await (await fetch('/api/config')).json();
+    $('hdr-repo-name').textContent = c.repo;
+    $('repo-inp').value = c.repo;
+    $('merge-inp').value = c.merge_method;
+    $('n-to').value = c.checks_timeout;
+    $('n-poll').value = c.poll_interval;
+    $('n-grace').value = c.grace;
+    setPlatform(c.platform || 'github');
+    $('token-state').textContent = c.hasToken
+      ? 'A token is set. Leave blank to keep it.'
+      : 'No token set — add one to enable actions.';
+  }
+
+  async function saveSettings() {
+    const body = {
+      platform: $('ptab-gl').classList.contains('active') ? 'gitlab' : 'github',
+      repo: $('repo-inp').value.trim(),
+      merge_method: $('merge-inp').value,
+      checks_timeout: parseInt($('n-to').value) || 0,
+      poll_interval: parseInt($('n-poll').value) || 1,
+      grace: parseInt($('n-grace').value) || 0,
+    };
+    const token = $('token-inp').value.trim();
+    if (token) body.token = token;
+    await fetch('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    $('token-inp').value = '';
+    closeSettings();
+    toast('Settings saved.');
+    await reloadAll();
+  }
+
+  /* ── Branch health + flow bar ── */
+  function dotClass(b) {
+    if (b.missing) return 'dim';
+    if (b.state === 'success') return 'green';
+    if (b.state === 'failure') return 'red';
+    return 'amber';
+  }
+  async function loadBranches() {
+    const res = await fetch('/api/branches');
+    const data = await res.json();
+    if (data.error) { BRANCHES = []; toast(data.error, true); return; }
+    BRANCHES = data;
+
+    // flow bar
+    let flow = `<div class="flow-node dim"><div class="flow-dot dim"></div><span class="flow-name">feature/*</span><span class="flow-meta">source</span></div>`;
+    data.forEach((b) => {
+      const cls = dotClass(b);
+      const meta = b.missing ? 'missing' : (b.ahead > 0 ? `↑ ${b.ahead} commits` : `${b.passed} checks`);
+      flow += `<div class="flow-arr">${ARROW}</div>`;
+      flow += `<div class="flow-node ${cls}"><div class="flow-dot ${cls}"></div><span class="flow-name">${b.name}</span><span class="flow-meta">${meta}</span></div>`;
+    });
+    $('flow-bar').innerHTML = flow;
+
+    // branch cards
+    let cards = '';
+    data.forEach((b) => {
+      const icoColor = b.state === 'success' ? 'var(--moss)' : (b.state === 'failure' ? 'var(--danger)' : 'var(--amber)');
+      const failStat = b.failed > 0 ? `<span class="bstat fail">${b.failed} failed</span>` : '';
+      cards += `
+        <div class="bcard">
+          <div class="bcard-top">
+            <div class="bcard-name">${BRANCH_ICON(icoColor)} ${b.name}</div>
+            <span class="badge ${b.badgeClass}">${b.badge}</span>
+          </div>
+          <div class="bcard-stats">
+            <span class="bstat dim">↑ ${b.ahead} ahead</span>
+            <span class="bstat pass">${b.passed} checks passed</span>
+            ${failStat}
+          </div>
+        </div>`;
+    });
+    $('branch-grid').innerHTML = cards;
+  }
+
+  /* ── PRs (data only; the picker is built in buildSources) ── */
+  async function loadPRs() {
+    const res = await fetch('/api/prs');
+    const data = await res.json();
+    if (data.error) { PRS = []; PRS_ERR = data.error; return; }
+    PRS_ERR = null; PRS = data;
+  }
+
+  /* ── Source picker: open PRs + promotable branches ── */
+  function buildSources() {
+    const sel = $('pr-select');
+    const opts = [];
+
+    if (PRS.length) {
+      opts.push('<optgroup label="Open pull requests">');
+      PRS.forEach((p) => opts.push(`<option value="pr:${p.number}">#${p.number} · ${p.head} → ${p.base}</option>`));
+      opts.push('</optgroup>');
+    }
+
+    // Protected branches that have commits to ship into the next stage.
+    const promo = BRANCHES.filter((b) => !b.missing && b.ahead > 0
+      && CHAIN.indexOf(b.name) >= 0 && CHAIN.indexOf(b.name) < CHAIN.length - 1);
+    if (promo.length) {
+      opts.push('<optgroup label="Branches">');
+      promo.forEach((b) => {
+        const next = CHAIN[CHAIN.indexOf(b.name) + 1];
+        opts.push(`<option value="branch:${b.name}">${b.name} → ${next} (${b.ahead} ahead)</option>`);
+      });
+      opts.push('</optgroup>');
+    }
+
+    if (!opts.length) {
+      sel.innerHTML = `<option value="">${PRS_ERR || 'Nothing to promote'}</option>`;
+    } else {
+      sel.innerHTML = opts.join('');
+    }
+    renderTargets();
+    renderSteps();
+    syncBtn();
+  }
+
+  /* Resolve the selected option to {type, head, base, number?} */
+  function selectedSource() {
+    const v = $('pr-select').value;
+    if (!v || v.indexOf(':') < 0) return null;
+    const [type, id] = v.split(':');
+    if (type === 'pr') {
+      const pr = PRS.find((p) => p.number === parseInt(id));
+      return pr ? { type, head: pr.head, base: pr.base, number: pr.number } : null;
+    }
+    if (type === 'branch') {
+      const base = CHAIN[CHAIN.indexOf(id) + 1];   // first stage to promote into
+      return base ? { type, head: id, base } : null;
+    }
+    return null;
+  }
+
+  /* Valid "deploy up to" targets = the source's first base stage and downstream.
+     (Picking the base itself = merge into it and stop there.) */
+  function renderTargets() {
+    const s = selectedSource();
+    const sel = $('target-select');
+    if (!s) { sel.innerHTML = ''; return; }
+    const base = CHAIN.includes(s.base) ? s.base : CHAIN[0];
+    const options = CHAIN.slice(CHAIN.indexOf(base));   // base → main
+    const prev = sel.value;
+    sel.innerHTML = options.slice().reverse()           // furthest (main) on top
+      .map((b) => `<option value="${b}">${b}${b === base ? ' (merge only)' : ''}</option>`)
+      .join('');
+    sel.value = options.includes(prev) ? prev : options[options.length - 1];  // default = main
+  }
+
+  function onPRChange() {
+    renderTargets();
+    renderSteps();
+    syncBtn();
+  }
+
+  function planBases() {
+    const s = selectedSource();
+    if (!s) return [];
+    let base = CHAIN.includes(s.base) ? s.base : CHAIN[0];
+    const target = $('target-select').value;
+    const a = CHAIN.indexOf(base), t = CHAIN.indexOf(target);
+    return t >= a ? CHAIN.slice(a, t + 1) : [];
+  }
+
+  /* ── Steps (plan, overlaid with last promote log) ── */
+  function renderSteps(log) {
+    const bases = planBases();
+    const gates = getGates();
+    const byBranch = {};
+    (log || []).forEach((r) => { byBranch[r.branch] = r; });
+
+    if (!bases.length) { $('steps').innerHTML = '<div class="act-empty">Select a PR and target.</div>'; return; }
+
+    $('steps').innerHTML = bases.map((base) => {
+      const r = byBranch[base];
+      let dot = 'todo', tag = 'todo', tagTxt, desc;
+      const gated = gates[base];
+      desc = gated ? 'Manual gate required' : 'CI + AI review';
+
+      if (r && r.status === 'merged') { dot = 'done'; tag = 'done'; tagTxt = 'Merged'; }
+      else if (r && r.status === 'skip') { dot = 'done'; tag = 'done'; tagTxt = 'Up to date'; }
+      else if (r && r.status === 'gate') { dot = 'gated'; tag = 'gated'; tagTxt = 'Gate pending'; }
+      else if (r && r.status === 'blocked') { dot = 'blocked'; tag = 'blocked'; tagTxt = 'Blocked'; }
+      else if (r && r.status === 'error') { dot = 'blocked'; tag = 'blocked'; tagTxt = 'Error'; }
+      else { tagTxt = gated ? 'Gate' : 'Auto'; tag = gated ? 'gated' : 'todo'; }
+
+      const inner = dot === 'done'
+        ? '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>'
+        : (dot === 'gated'
+            ? '<svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="#E8A24A" stroke-width="2.5" stroke-linecap="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>'
+            : '');
+      return `
+        <div class="step">
+          <div class="sdot ${dot}">${inner}</div>
+          <div class="sbody">
+            <div class="sname">${base}</div>
+            <div class="sdesc">${r ? (r.msg || desc) : desc}</div>
+            <span class="stag ${tag}">${tagTxt}</span>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  /* ── Promote button label ── */
+  function syncBtn() {
+    const s = selectedSource();
+    const tgt = $('target-select').value;
+    const lbl = $('promote-lbl');
+    $('promote-btn').disabled = !s;
+    if (APPROVED.length) { lbl.textContent = `Approve & continue → ${tgt}`; return; }
+    if (!s) { lbl.textContent = 'Promote'; return; }
+    const name = s.type === 'pr' ? `#${s.number}` : s.head;
+    lbl.textContent = `Promote ${name} → ${tgt}`;
+  }
+
+  /* ── Activity log ── */
+  function pushActivity(html) {
+    const t = new Date().toTimeString().slice(0, 5);
+    ACTIVITY.unshift({ t, html });
+    ACTIVITY = ACTIVITY.slice(0, 8);
+    renderActivity();
+  }
+  function renderActivity() {
+    if (!ACTIVITY.length) { $('activity').innerHTML = '<div class="act-empty">No recent activity this session.</div>'; return; }
+    $('activity').innerHTML = ACTIVITY.map((a) => `<div class="act-row"><span class="at">${a.t}</span><span class="am">${a.html}</span></div>`).join('');
+  }
+
+  /* ── Promote action ── */
+  function spin(on) {
+    const btn = $('promote-btn');
+    btn.disabled = on;
+    if (on) {
+      $('promote-icon').outerHTML = '<svg id="promote-icon" class="spinning" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>';
+      $('promote-lbl').textContent = 'Promoting…';
+    } else {
+      $('promote-icon').outerHTML = '<svg id="promote-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>';
+    }
+  }
+
+  async function doPromote() {
+    const s = selectedSource();
+    if (!s) return;
+    const tgt = $('target-select').value;
+    const srcLabel = s.type === 'pr' ? `#${s.number}` : s.head;
+    spin(true);
+    const payload = { target: tgt, gates: getGates(), approved: APPROVED };
+    if (s.type === 'pr') payload.pr = s.number; else payload.source = s.head;
+    let res;
+    try {
+      res = await (await fetch('/api/promote', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })).json();
+    } catch (e) {
+      spin(false); toast('Network error', true); syncBtn(); return;
+    }
+    spin(false);
+
+    if (res.error) { toast(res.error, true); syncBtn(); return; }
+
+    (res.log || []).forEach((r) => {
+      if (r.status === 'merged') pushActivity(`Merged <strong>${s.head}</strong> → <strong>${r.branch}</strong>${r.pr ? ' (PR #' + r.pr + ')' : ''}`);
+      else if (r.status === 'gate') pushActivity(`Manual gate reached before <strong>${r.branch}</strong>`);
+      else if (r.status === 'blocked') pushActivity(`Blocked before <strong>${r.branch}</strong> — ${r.msg}`);
+      else if (r.status === 'error') pushActivity(`Error at <strong>${r.branch}</strong> — ${r.msg}`);
+    });
+    renderSteps(res.log);
+
+    if (res.status === 'gate') {
+      // offer to approve the pending gate and continue
+      if (!APPROVED.includes(res.stoppedAt)) APPROVED.push(res.stoppedAt);
+      toast(`Manual gate before ${res.stoppedAt}. Click again to approve & continue.`, true);
+      syncBtn();
+    } else if (res.status === 'blocked') {
+      APPROVED = [];
+      toast(`Stopped before ${res.stoppedAt} — checks not green.`, true);
+      await loadBranches(); buildSources();
+    } else if (res.status === 'done') {
+      APPROVED = [];
+      toast(`Promoted ${srcLabel} → ${tgt}.`);
+      await reloadAll();
+    } else {
+      APPROVED = [];
+      toast('Promotion stopped.', true);
+      await reloadAll();
+    }
+  }
+
+  /* ── Refresh ── */
+  async function refreshPipeline(btn) {
+    btn.style.pointerEvents = 'none';
+    btn.querySelector('svg').style.animation = 'spin 0.7s linear infinite';
+    await reloadAll();
+    btn.style.pointerEvents = '';
+    btn.querySelector('svg').style.animation = '';
+    toast('Pipeline refreshed.');
+  }
+
+  async function reloadAll() {
+    await Promise.all([loadBranches(), loadPRs()]);
+    buildSources();
+  }
+
+  /* ── Toast ── */
+  function toast(msg, err) {
+    const el = $('toast');
+    $('toast-msg').textContent = msg;
+    el.classList.toggle('err', !!err);
+    el.classList.add('show');
+    clearTimeout(el._t);
+    el._t = setTimeout(() => el.classList.remove('show'), 3000);
+  }
+
+  /* ── Init ── */
+  (async function init() {
+    renderActivity();
+    await loadConfig();
+    await reloadAll();
+  })();
+</script>
+</body>
+</html>

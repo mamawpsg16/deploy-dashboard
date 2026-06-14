@@ -1,0 +1,5 @@
+streamlit>=1.36
+PyGithub>=2.3
+Flask>=3.0
+gunicorn>=21.2
+python-dotenv>=1.0
